@@ -180,6 +180,48 @@ def convert_to_png(src: Path, dst: Path):
     return False, f"unsupported:{ext}"
 
 
+def extract_images_from_pdf(pdf_path: Path, img_dir: Path, workspace: Path):
+    figures = []
+    doc = fitz.open(pdf_path)
+    idx = 1
+    seen_xrefs = set()
+    for page_num in range(len(doc)):
+        page = doc[page_num]
+        for img in page.get_images(full=True):
+            xref = img[0]
+            if xref in seen_xrefs:
+                continue
+            seen_xrefs.add(xref)
+            try:
+                pix = fitz.Pixmap(doc, xref)
+                if pix.n - pix.alpha >= 4:
+                    pix = fitz.Pixmap(fitz.csRGB, pix)
+                if pix.width < 80 or pix.height < 80:
+                    continue
+                out_path = img_dir / f"figure_{idx:02d}.png"
+                pix.save(str(out_path))
+                figures.append(
+                    {
+                        "index": idx,
+                        "original_file": f"pdf_page_{page_num + 1}_xref_{xref}",
+                        "saved_path": str(out_path.relative_to(workspace)),
+                        "source": "pdf_embedded",
+                        "graphics_target": "",
+                        "caption": f"PDF 嵌入图片 {idx}",
+                        "label": "",
+                        "section_hint": f"PDF 第 {page_num + 1} 页",
+                        "first_reference_hint": "",
+                        "source_tex": "",
+                        "conversion": "pdf_embedded",
+                    }
+                )
+                idx += 1
+            except Exception:
+                continue
+    doc.close()
+    return figures
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
@@ -238,6 +280,15 @@ def main():
             note = f"arXiv 源码图片提取失败：{e}"
     else:
         note = "未找到 arXiv 源码包，未执行 source-first 图片提取。"
+
+    pdf_path = raw_dir / "paper.pdf"
+    if not figures and pdf_path.exists():
+        try:
+            figures = extract_images_from_pdf(pdf_path, img_dir, workspace)
+            if figures:
+                note = "图片来自 PDF 内嵌资源提取；本地 PDF 输入无法可靠映射 LaTeX figure 引用位置。"
+        except Exception as e:
+            note = f"PDF 图片提取失败：{e}"
 
     payload = {
         "figures": figures,

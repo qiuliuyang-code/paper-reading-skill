@@ -1,6 +1,6 @@
 ---
 name: paper-reading
-description: 用于系统性阅读和批判性分析 AI 论文的可执行 skill。适用于单篇 arXiv / PDF 论文的 reviewer-level 解读、理论推导分析、工程实现拆解、实验审查、相关文献对比、理论质疑、复现评估。会先运行 scripts 自动完成 arXiv 最新版本解析、输出目录创建、基础网页抓取、hjfy 访问尝试、papers.cool 页面抓取、参考文献与图像素材预处理，再生成固定章节的阅读报告骨架，最后基于论文原文与真实文献补全一份自包含的 Markdown 阅读报告。强化公式理解：要求对关键公式做上下文就地解释，把符号表、自然语言翻译、代码对应和极简数值例子分散插入到最合适的小节，而不是集中堆放。强化表格落地：主结果表、扩展指标表、数据规模表、关键消融表、附加泛化表必须优先转写进主报告，并且要在对应实验分析位置就地出现，不允许只放到附录或在最终阅读报告中缺失关键表格。统一数学公式格式：行内公式必须使用 $...$，跨行公式必须使用独立的 $$ ... $$ 公式块；不得在公式块中使用 \tag{} 手动编号，公式编号应写在正文中。为提高兼容性，应优先使用单行 display 公式；确需多行时，用 aligned 等标准 LaTeX 多行环境，禁止在 display 公式里裸写以 +、-、* 开头的行。不要用于纯摘要改写、多论文综述、无原文依据的自由发挥。
+description: 用于系统性阅读和批判性分析 AI 论文的可执行 skill。适用于单篇 arXiv 链接/ID 或本地 PDF 路径的 reviewer-level 解读、理论推导分析、工程实现拆解、实验审查、相关文献对比、理论质疑、复现评估。会先运行 scripts 自动完成输入识别（arXiv 或本地 PDF）、输出目录创建、基础网页抓取（arXiv 输入时）、hjfy 访问尝试（arXiv 输入时）、papers.cool 页面抓取（arXiv 输入时）、参考文献与图像素材预处理，再生成固定章节的阅读报告骨架，最后基于论文原文与真实文献补全一份自包含的 Markdown 阅读报告。强化公式理解：要求对关键公式做上下文就地解释，把符号表、自然语言翻译、代码对应和极简数值例子分散插入到最合适的小节，而不是集中堆放。强化表格落地：主结果表、扩展指标表、数据规模表、关键消融表、附加泛化表必须优先转写进主报告，并且要在对应实验分析位置就地出现，不允许只放到附录或在最终阅读报告中缺失关键表格。统一数学公式格式：行内公式必须使用 $...$，跨行公式必须使用独立的 $$ ... $$ 公式块；不得在公式块中使用 \tag{} 手动编号，公式编号应写在正文中。为提高兼容性，应优先使用单行 display 公式；确需多行时，用 aligned 等标准 LaTeX 多行环境，禁止在 display 公式里裸写以 +、-、* 开头的行。不要用于纯摘要改写、多论文综述、无原文依据的自由发挥。
 ---
 
 # Paper Reading Skill
@@ -14,11 +14,16 @@ description: 用于系统性阅读和批判性分析 AI 论文的可执行 skill
 
 ## 1. 先执行脚本，再写最终报告
 
-当用户要求“读论文 / reviewer-level 分析 / 精读 arXiv / 生成固定格式阅读报告”时，必须先执行：
+当用户要求“读论文 / reviewer-level 分析 / 精读 arXiv / 精读本地 PDF / 生成固定格式阅读报告”时，必须先执行：
 
 ```bash
-bash scripts/run_pipeline.sh "<论文链接或 arxiv id>"
+bash scripts/run_pipeline.sh "<论文链接、arxiv id 或本地 PDF 路径>"
 ```
+
+**支持的输入形式：**
+- arXiv 链接，例如 `https://arxiv.org/abs/2510.12796`
+- arXiv ID，例如 `2510.12796` 或 `2510.12796v2`
+- **本地 PDF 绝对/相对路径**，例如 `/home/user/papers/my-paper.pdf` 或 `./papers/my-paper.pdf`
 
 若环境缺依赖，可先执行：
 
@@ -27,6 +32,8 @@ bash scripts/bootstrap.sh
 ```
 
 流水线会在当前工作目录下创建：
+
+**arXiv 输入时：**
 
 ```text
 {arxiv_id}_{title}/
@@ -38,12 +45,24 @@ bash scripts/bootstrap.sh
 └── logs/
 ```
 
-其中：
-- `{arxiv_id}` 是**不带版本号**的 arXiv 基础 ID，例如 `2510.12796`
-- `{title}` 是从 arXiv 标题解析并清洗后的文件夹安全标题，空格统一转为 `_`，例如 `2510.12796_Title_Words`
-- `paper_id_with_version` 是带版本号的 ID，例如 `2510.12796v2`
+**本地 PDF 输入时：**
 
-你必须在生成的 `{arxiv_id}_{title}/{arxiv_id}_阅读报告.md` 上继续补全，而不是新建另一份平行报告。
+```text
+{paper_id}_{title}/
+├── {paper_id}_阅读报告.md
+├── metadata.json
+├── raw/
+│   └── paper.pdf          # 从本地 PDF 复制而来
+├── images/
+├── cache/
+└── logs/
+```
+
+其中：
+- **arXiv 输入**：`{arxiv_id}` 是**不带版本号**的 arXiv 基础 ID，例如 `2510.12796`；`{title}` 是从 arXiv 标题解析并清洗后的文件夹安全标题；`paper_id_with_version` 是带版本号的 ID，例如 `2510.12796v2`
+- **本地 PDF 输入**：`{paper_id}` 由 PDF 文件名 slug 化得到，例如 `my-paper`；`{title}` 优先来自 PDF 元数据 title，若缺失则只用 `{paper_id}` 作为目录名；无 arXiv / hjfy / papers.cool 链接
+
+你必须在生成的 `{paper_id}_{title}/{paper_id}_阅读报告.md`（或 arXiv 输入时的 `{arxiv_id}_{title}/{arxiv_id}_阅读报告.md`）上继续补全，而不是新建另一份平行报告。
 
 ---
 
@@ -59,9 +78,9 @@ bash scripts/bootstrap.sh
 ### 2.2 禁止把关键内容拆到旁支文件
 以下内容必须直接写入主报告，而不能只放在单独文件中：
 
-- 原论文 arXiv 链接
-- hjfy 链接
-- papers.cool 链接
+- 原论文 arXiv 链接（本地 PDF 输入时写“本地 PDF 输入，无 arXiv 链接”）
+- hjfy 链接（本地 PDF 输入时写“不适用”）
+- papers.cool 链接（本地 PDF 输入时写“不适用”）
 - 论文核心结论
 - 相关论文表
 - 主结果表
@@ -148,17 +167,17 @@ bash scripts/bootstrap.sh
 
 每次执行本 skill，必须按如下顺序进行：
 
-1. 运行 `bash scripts/run_pipeline.sh "<论文输入>"`
-2. 检查 `{arxiv_id}_{title}/metadata.json`
+1. 运行 `bash scripts/run_pipeline.sh "<论文输入>"`（支持 arXiv 链接/ID 或本地 PDF 路径）
+2. 检查 `{paper_id}_{title}/metadata.json`（或 arXiv 输入时的 `{arxiv_id}_{title}/metadata.json`）
 3. 读取以下输入：
-   - `raw/abs.html`
-   - `raw/paper.pdf`
-   - `raw/ar5iv.html`（若有）
-   - `raw/hjfy.html`
-   - `raw/papers_cool.html`
+   - `raw/paper.pdf`（**必读**；本地 PDF 与 arXiv 输入均有）
+   - `raw/abs.html`（arXiv 输入时有）
+   - `raw/ar5iv.html`（arXiv 输入时若有）
+   - `raw/hjfy.html`（arXiv 输入时有）
+   - `raw/papers_cool.html`（arXiv 输入时有）
    - `cache/references.json`
    - `cache/images_manifest.json`
-4. 打开 `{arxiv_id}_{title}/{arxiv_id}_阅读报告.md`
+4. 打开主报告 `{paper_id}_阅读报告.md`
 5. 基于论文原文补全完整内容
 6. 将关键图片按上下文插入相关小节
 7. 将关键实验表和消融结果直接整理进 Markdown 正文
@@ -577,22 +596,27 @@ $$
 
 ## 10. 外部链接与相关论文规则（强制）
 
-### 10.1 arXiv 版本解析
+### 10.1 输入类型识别
+- 若输入是**存在的 `.pdf` 文件路径**，按**本地 PDF** 处理：复制 PDF 到 `raw/paper.pdf`，跳过 arXiv / hjfy / papers.cool 网页抓取
+- 若输入是 arXiv 链接或 ID，按 **arXiv** 处理：解析最新版本并抓取相关页面
+- 若无法识别，明确说明，不得编造
+
+### 10.2 arXiv 版本解析（仅 arXiv 输入）
 - 若用户输入已带版本号，优先使用该版本
 - 若未带版本号，必须访问 arXiv abs 页面解析最新版本
 - 若无法确认，明确说明，不得编造
 
-### 10.2 固定生成并写入以下链接
+### 10.3 固定生成并写入以下链接（仅 arXiv 输入）
 - `https://arxiv.org/abs/<paper_id_with_version>`
 - `https://hjfy.top/arxiv/<paper_id_with_version>`
 - `https://papers.cool/arxiv/<paper_id_with_version>`
 
-### 10.3 hjfy 访问尝试
+### 10.4 hjfy 访问尝试（仅 arXiv 输入）
 必须尝试访问 hjfy 页面一次，以便触发对应站点的翻译流程。  
 但**不要在最终报告正文中展示访问状态说明行**。  
 访问状态只允许留在内部元数据或日志中，用于执行过程参考。
 
-### 10.4 papers.cool 与相关论文表
+### 10.5 papers.cool 与相关论文表（仅 arXiv 输入）
 - 必须访问 papers.cool 论文页
 - 优先尝试取得 REL 相关论文结果
 - 若未成功取得 REL 结果，不得编造
@@ -623,11 +647,11 @@ $$
 
 输出前必须确认：
 
-- 是否先运行了 `scripts/run_pipeline.sh`
-- 是否输出到 `{arxiv_id}_{title}/`
-- 是否主报告名正确
-- 是否解析了 arXiv 最新版本
-- 是否给出 arXiv / hjfy / papers.cool 三个链接
+- 是否先运行了 `scripts/run_pipeline.sh`（支持 arXiv 或本地 PDF 路径）
+- 是否输出到 `{paper_id}_{title}/`（或 arXiv 输入时的 `{arxiv_id}_{title}/`）
+- 是否主报告名正确（`{paper_id}_阅读报告.md`）
+- 若是 arXiv 输入：是否解析了 arXiv 最新版本，是否给出 arXiv / hjfy / papers.cool 三个链接
+- 若是本地 PDF 输入：是否已将本地 PDF 复制到 `raw/paper.pdf`，并在基本信息中标注“本地 PDF 输入”
 - 是否未在最终报告中展示 hjfy / papers.cool 的状态说明行
 - 是否把相关论文表写进 `4.5`
 - 是否把主结果表、消融表写进正文或附录 A
@@ -635,7 +659,7 @@ $$
 - 是否避免出现“正文提到了某张关键表，但报告里没贴出来”的情况
 - 是否避免出现“表格只放在附录，正文分析处没有对应表”的情况
 - 是否把关键外部文献写进附录 B
-- 是否优先从 arXiv 源码包中提取了原始 figure 文件
+- 是否优先从 arXiv 源码包或 PDF 内嵌资源中提取了原始 figure 文件
 - 是否依据 `\includegraphics` / caption / section 位置插入图片
 - 是否把图片插入到了对应小节，而不是单独堆在一章
 - 是否为 3–8 个关键公式在合适位置补充了就地解释

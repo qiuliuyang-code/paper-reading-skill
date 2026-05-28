@@ -3,7 +3,7 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
-from common import ensure_workspace, resolve_ids, write_json
+from common import ensure_workspace, report_filename, resolve_input, write_json
 
 
 def main() -> None:
@@ -12,14 +12,14 @@ def main() -> None:
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
 
-    ids = resolve_ids(args.input)
+    ids = resolve_input(args.input)
     root = Path(args.root).resolve()
-    workspace = ensure_workspace(root, ids["arxiv_id"], ids.get("title"), ids.get("workspace_name"))
+    workspace = ensure_workspace(root, ids["paper_id"], ids.get("title"), ids.get("workspace_name"))
 
     metadata = {
         **ids,
         "workspace": str(workspace),
-        "report_path": str(workspace / f'{ids["arxiv_id"]}_阅读报告.md'),
+        "report_path": str(workspace / report_filename(ids)),
         "created_at": datetime.utcnow().isoformat() + "Z",
         "internal_status": {
             "hjfy_visit_status": "未尝试",

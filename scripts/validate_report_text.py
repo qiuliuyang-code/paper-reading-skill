@@ -3,7 +3,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from common import get_workspace
+from common import get_workspace, report_filename
 
 
 SUSPICIOUS_TOKENS = [
@@ -24,7 +24,7 @@ def count_private_use_chars(text: str) -> int:
 
 def build_report_path(root: Path, input_text: str) -> Path:
     workspace, ids = get_workspace(root, input_text)
-    return workspace / f"{ids['arxiv_id']}_阅读报告.md"
+    return workspace / report_filename(ids)
 
 
 def main() -> int:

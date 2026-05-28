@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: bash scripts/run_pipeline.sh '<arxiv url or id>'"
+  echo "Usage: bash scripts/run_pipeline.sh '<arxiv url/id or local pdf path>'"
   exit 1
 fi
 
